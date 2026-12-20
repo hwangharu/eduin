@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 날짜와 시간</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind 다크 모드 설정 -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter 및 Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 transition-colors duration-300 font-sans selection:bg-indigo-500 selection:text-white">
+
+    <!-- 우측 상단 다크/라이트 모드 전환 버튼 -->
+    <div class="fixed top-4 right-4 sm:top-6 sm:right-6 z-10">
+        <button id="theme-toggle" type="button" aria-label="테마 전환"
+            class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md text-slate-700 dark:text-slate-200 transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- 해 아이콘 (다크 모드일 때 표시) -->
+            <svg id="sun-icon" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+            <!-- 달 아이콘 (라이트 모드일 때 표시) -->
+            <svg id="moon-icon" class="w-5 h-5 block dark:hidden text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+            </svg>
+            <span id="theme-label" class="text-sm font-medium hidden sm:inline">다크 모드</span>
+        </button>
+    </div>
+
+    <!-- 메인 중앙 카드 컨테이너 -->
+    <main class="w-full max-w-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg rounded-3xl shadow-xl dark:shadow-2xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center transition-colors duration-300">
+        
+        <!-- 상단 상태 뱃지 -->
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs sm:text-sm font-semibold mb-6 border border-indigo-100 dark:border-indigo-900/50">
+            <span class="relative flex h-2.5 w-2.5">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-500"></span>
+            </span>
+            실시간 현재 시각
+        </div>
+
+        <!-- 오늘 날짜 표시 영역 (예: 2026년 12월 20일 일요일) -->
+        <div id="date-display" class="text-xl sm:text-2xl md:text-3xl font-semibold text-slate-700 dark:text-slate-300 tracking-tight mb-4 break-keep">
+            날짜를 불러오는 중...
+        </div>
+
+        <!-- 현재 시간 표시 영역 -->
+        <div class="flex items-baseline justify-center gap-2 sm:gap-3 my-2">
+            <span id="ampm-display" class="text-lg sm:text-2xl font-medium text-indigo-600 dark:text-indigo-400">
+                --
+            </span>
+            <time id="time-display" class="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                00:00:00
+            </time>
+        </div>
+
+        <!-- 하단 타임존 및 부가 정보 -->
+        <div class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            <span id="timezone-display">대한민국 표준시 (KST)</span>
+            <span id="iso-display" class="font-mono text-slate-400 dark:text-slate-500">----.--.--</span>
+        </div>
+    </main>
+
+    <!-- 실시간 날짜/시간 및 테마 전환 스크립트 -->
+    <script>
+        (function () {
+            const dateEl = document.getElementById('date-display');
+            const ampmEl = document.getElementById('ampm-display');
+            const timeEl = document.getElementById('time-display');
+            const isoEl = document.getElementById('iso-display');
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            const themeLabel = document.getElementById('theme-label');
+            const htmlEl = document.documentElement;
+
+            // 요일 배열 (한국어)
+            const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+
+            // 두 자리 숫자로 패딩하는 헬퍼 함수
+            function padZero(num) {
+                return String(num).padStart(2, '0');
+            }
+
+            // 날짜와 시간을 화면에 업데이트하는 함수
+            function updateClock() {
+                const now = new Date();
+
+                // 날짜 추출
+                const year = now.getFullYear();
+                const month = now.getMonth() + 1;
+                const day = now.getDate();
+                const weekday = weekdays[now.getDay()];
+
+                // 시간 추출 (12시간제 오전/오후)
+                let hours = now.getHours();
+                const ampm = hours >= 12 ? '오후' : '오전';
+                hours = hours % 12;
+                hours = hours === 0 ? 12 : hours;
+
+                const minutes = now.getMinutes();
+                const seconds = now.getSeconds();
+
+                // DOM 업데이트
+                dateEl.textContent = `${year}년 ${month}월 ${day}일 ${weekday}`;
+                ampmEl.textContent = ampm;
+                timeEl.textContent = `${padZero(hours)}:${padZero(minutes)}:${padZero(seconds)}`;
+                isoEl.textContent = `${year}.${padZero(month)}.${padZero(day)}`;
+            }
+
+            // 테마 UI 텍스트 업데이트 함수
+            function updateThemeLabel(isDark) {
+                if (themeLabel) {
+                    themeLabel.textContent = isDark ? '라이트 모드' : '다크 모드';
+                }
+            }
+
+            // 초기 테마 설정 (저장된 값 또는 시스템 설정 따름)
+            function initTheme() {
+                try {
+                    const savedTheme = localStorage.getItem('theme');
+                    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    
+                    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                        htmlEl.classList.add('dark');
+                        updateThemeLabel(true);
+                    } else {
+                        htmlEl.classList.remove('dark');
+                        updateThemeLabel(false);
+                    }
+                } catch (e) {
+                    // localStorage 접근 불가 시 기본 라이트 모드 유지
+                    htmlEl.classList.remove('dark');
+                    updateThemeLabel(false);
+                }
+            }
+
+            // 테마 전환 버튼 클릭 이벤트
+            themeToggleBtn.addEventListener('click', function () {
+                const isDark = htmlEl.classList.toggle('dark');
+                updateThemeLabel(isDark);
+                try {
+                    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                } catch (e) {
+                    // 저장 실패 시 무시
+                }
+            });
+
+            // 초기화 및 1초마다 업데이트
+            initTheme();
+            updateClock();
+            setInterval(updateClock, 1000);
+        })();
+    </script>
+</body>
+</html>
